@@ -36,6 +36,23 @@
 
 #include "../libvhdi/libvhdi_metadata_values.h"
 
+/* Parent locator with a parent_linkage and a relative_path entry
+ */
+uint8_t vhdi_test_metadata_values_parent_locator_data1[ 202 ] = {
+	0xb7, 0xef, 0x4a, 0xb0, 0x9e, 0xd1, 0x81, 0x4a, 0xb7, 0x89, 0x25, 0xb8, 0xe9, 0x44, 0x59, 0x13,
+	0x00, 0x00, 0x02, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x48, 0x00, 0x00, 0x00, 0x1c, 0x00, 0x4c, 0x00,
+	0x94, 0x00, 0x00, 0x00, 0xae, 0x00, 0x00, 0x00, 0x1a, 0x00, 0x1c, 0x00, 0x70, 0x00, 0x61, 0x00,
+	0x72, 0x00, 0x65, 0x00, 0x6e, 0x00, 0x74, 0x00, 0x5f, 0x00, 0x6c, 0x00, 0x69, 0x00, 0x6e, 0x00,
+	0x6b, 0x00, 0x61, 0x00, 0x67, 0x00, 0x65, 0x00, 0x7b, 0x00, 0x38, 0x00, 0x33, 0x00, 0x65, 0x00,
+	0x64, 0x00, 0x30, 0x00, 0x65, 0x00, 0x63, 0x00, 0x33, 0x00, 0x2d, 0x00, 0x32, 0x00, 0x34, 0x00,
+	0x63, 0x00, 0x38, 0x00, 0x2d, 0x00, 0x34, 0x00, 0x39, 0x00, 0x61, 0x00, 0x36, 0x00, 0x2d, 0x00,
+	0x61, 0x00, 0x39, 0x00, 0x35, 0x00, 0x39, 0x00, 0x2d, 0x00, 0x35, 0x00, 0x65, 0x00, 0x34, 0x00,
+	0x62, 0x00, 0x64, 0x00, 0x31, 0x00, 0x32, 0x00, 0x38, 0x00, 0x38, 0x00, 0x30, 0x00, 0x31, 0x00,
+	0x35, 0x00, 0x7d, 0x00, 0x72, 0x00, 0x65, 0x00, 0x6c, 0x00, 0x61, 0x00, 0x74, 0x00, 0x69, 0x00,
+	0x76, 0x00, 0x65, 0x00, 0x5f, 0x00, 0x70, 0x00, 0x61, 0x00, 0x74, 0x00, 0x68, 0x00, 0x2e, 0x00,
+	0x2e, 0x00, 0x5c, 0x00, 0x70, 0x00, 0x61, 0x00, 0x72, 0x00, 0x65, 0x00, 0x6e, 0x00, 0x74, 0x00,
+	0x2e, 0x00, 0x76, 0x00, 0x68, 0x00, 0x64, 0x00, 0x78, 0x00 };
+
 #if defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT )
 
 /* Tests the libvhdi_metadata_values_initialize function
@@ -271,6 +288,207 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvhdi_metadata_values_read_parent_locator_item_data function
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_metadata_values_read_parent_locator_item_data(
+     void )
+{
+	uint8_t expected_parent_identifier[ 16 ] = {
+		0x83, 0xed, 0x0e, 0xc3, 0x24, 0xc8, 0x49, 0xa6,
+		0xa9, 0x59, 0x5e, 0x4b, 0xd1, 0x28, 0x80, 0x15 };
+
+	libcerror_error_t *error                   = NULL;
+	libvhdi_metadata_values_t *metadata_values = NULL;
+	int result                                 = 0;
+
+	/* Initialize test
+	 */
+	result = libvhdi_metadata_values_initialize(
+	          &metadata_values,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	/* Test error cases
+	 */
+	result = libvhdi_metadata_values_read_parent_locator_item_data(
+	          NULL,
+	          vhdi_test_metadata_values_parent_locator_data1,
+	          202,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_metadata_values_read_parent_locator_item_data(
+	          metadata_values,
+	          NULL,
+	          202,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_metadata_values_read_parent_locator_item_data(
+	          metadata_values,
+	          vhdi_test_metadata_values_parent_locator_data1,
+	          19,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_metadata_values_read_parent_locator_item_data(
+	          metadata_values,
+	          vhdi_test_metadata_values_parent_locator_data1,
+	          201,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test regular cases
+	 */
+	result = libvhdi_metadata_values_read_parent_locator_item_data(
+	          metadata_values,
+	          vhdi_test_metadata_values_parent_locator_data1,
+	          202,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = memory_compare(
+	          metadata_values->parent_identifier,
+	          expected_parent_identifier,
+	          16 );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "metadata_values->parent_filename",
+	 metadata_values->parent_filename );
+
+	VHDI_TEST_ASSERT_EQUAL_SIZE(
+	 "metadata_values->parent_filename_size",
+	 metadata_values->parent_filename_size,
+	 (size_t) 28 );
+
+	result = memory_compare(
+	          metadata_values->parent_filename,
+	          &( vhdi_test_metadata_values_parent_locator_data1[ 174 ] ),
+	          28 );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test error case where the parent filename was already set
+	 */
+	result = libvhdi_metadata_values_read_parent_locator_item_data(
+	          metadata_values,
+	          vhdi_test_metadata_values_parent_locator_data1,
+	          202,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Clean up
+	 */
+	result = libvhdi_metadata_values_free(
+	          &metadata_values,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( metadata_values != NULL )
+	{
+		libvhdi_metadata_values_free(
+		 &metadata_values,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -297,6 +515,10 @@ int main(
 	VHDI_TEST_RUN(
 	 "libvhdi_metadata_values_free",
 	 vhdi_test_metadata_values_free );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_metadata_values_read_parent_locator_item_data",
+	 vhdi_test_metadata_values_read_parent_locator_item_data );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 

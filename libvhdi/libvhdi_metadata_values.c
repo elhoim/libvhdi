@@ -288,7 +288,7 @@ int libvhdi_metadata_values_read_parent_locator_item_data(
 		result = libvhdi_parent_locator_get_entry_by_utf8_key(
 		          parent_locator,
 		          (uint8_t *) "relative_path",
-		          12,
+		          13,
 		          &parent_locator_entry,
 		          error );
 
