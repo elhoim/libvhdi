@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #endif
 
+#include "vhdi_test_function_hooks.h"
 #include "vhdi_test_getopt.h"
 #include "vhdi_test_libcerror.h"
 #include "vhdi_test_libvhdi.h"
@@ -38,7 +39,9 @@
 #include "vhdi_test_unused.h"
 
 #include "../vhditools/mount_file_entry.h"
+#include "../vhditools/mount_file_system.h"
 #include "../vhditools/mount_handle.h"
+#include "../vhditools/vhditools_libcdata.h"
 
 /* Calculates a VHD ones-complement checksum over data
  */
@@ -1002,6 +1005,818 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_VHDI_TEST_MEMORY ) || ( defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT ) )
+
+/* Tests the mount_handle_open function with every call of a function failing
+ * Returns 1 if successful or 0 if not
+ */
+static int vhdi_test_tools_mount_handle_open_with_failing_function(
+            const system_character_t *filename,
+            int *attempts_before_fail )
+{
+	libcerror_error_t *error     = NULL;
+	mount_handle_t *mount_handle = NULL;
+	int has_failed               = 0;
+	int result                   = 0;
+	int test_number              = 0;
+
+	for( test_number = 0;
+	     test_number < 512;
+	     test_number++ )
+	{
+		result = mount_handle_initialize(
+		          &mount_handle,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		*attempts_before_fail = test_number;
+
+		result = mount_handle_open(
+		          mount_handle,
+		          filename,
+		          &error );
+
+		has_failed = ( *attempts_before_fail == -1 );
+
+		*attempts_before_fail = -1;
+
+		if( has_failed == 0 )
+		{
+			VHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 1 );
+		}
+		else
+		{
+			VHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			VHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = mount_handle_close(
+		          mount_handle,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 0 );
+
+		result = mount_handle_free(
+		          &mount_handle,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		if( has_failed == 0 )
+		{
+			break;
+		}
+	}
+	VHDI_TEST_ASSERT_LESS_THAN_INT(
+	 "test_number",
+	 test_number,
+	 512 );
+
+	return( 1 );
+
+on_error:
+	*attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) || ( defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT ) ) */
+
+/* Tests the mount_handle functions with functions that fail and missing values
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_tools_mount_handle_failures(
+     void )
+{
+#if defined( WINAPI ) || defined( __MINGW32__ )
+	const system_character_t *child_file = _SYSTEM_STRING( ".\\vhdi_test_mount_child.vhd" );
+	const system_character_t *root_path  = _SYSTEM_STRING( "\\" );
+#else
+	const system_character_t *child_file = _SYSTEM_STRING( "./vhdi_test_mount_child.vhd" );
+	const system_character_t *root_path  = _SYSTEM_STRING( "/" );
+#endif
+	libcdata_array_t *files_array        = NULL;
+	libcerror_error_t *error             = NULL;
+	mount_file_entry_t *file_entry       = NULL;
+	mount_handle_t *mount_handle         = NULL;
+	system_character_t *path_prefix      = NULL;
+	int result                           = 0;
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+	int file_index                       = 0;
+#endif
+
+	result = vhdi_test_tools_mount_handle_write_vhd_pair(
+	          "vhdi_test_mount_parent.vhd",
+	          "vhdi_test_mount_child.vhd",
+	          "" );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test a differential image without a parent filename
+	 */
+	result = mount_handle_open(
+	          mount_handle,
+	          child_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vhdi_test_tools_mount_handle_write_vhd_pair(
+	          "vhdi_test_mount_parent.vhd",
+	          "vhdi_test_mount_child.vhd",
+	          "vhdi_test_mount_parent.vhd" );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	result = vhdi_test_tools_mount_handle_open_with_failing_function(
+	          child_file,
+	          &vhdi_test_malloc_attempts_before_fail );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( OPTIMIZATION_DISABLED )
+
+	result = vhdi_test_tools_mount_handle_open_with_failing_function(
+	          child_file,
+	          &vhdi_test_memset_attempts_before_fail );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vhdi_test_tools_mount_handle_open_with_failing_function(
+	          child_file,
+	          &vhdi_test_memcpy_attempts_before_fail );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+#if defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT )
+
+	result = vhdi_test_tools_mount_handle_open_with_failing_function(
+	          child_file,
+	          &vhdi_test_pthread_rwlock_rdlock_attempts_before_fail );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT ) */
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	vhdi_test_malloc_attempts_before_fail = 0;
+
+	result = mount_handle_set_path_prefix(
+	          mount_handle,
+	          _SYSTEM_STRING( "/vhdi" ),
+	          6,
+	          &error );
+
+	if( vhdi_test_malloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	result = mount_handle_open(
+	          mount_handle,
+	          child_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing path prefix and a missing files array
+	 */
+	path_prefix                            = mount_handle->file_system->path_prefix;
+	mount_handle->file_system->path_prefix = NULL;
+
+	result = mount_handle_get_file_entry_by_path(
+	          mount_handle,
+	          root_path,
+	          &file_entry,
+	          &error );
+
+	mount_handle->file_system->path_prefix = path_prefix;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+	libcerror_error_free(
+	 &error );
+
+	files_array                            = mount_handle->file_system->files_array;
+	mount_handle->file_system->files_array = NULL;
+
+	result = mount_handle_signal_abort(
+	          mount_handle,
+	          &error );
+
+	mount_handle->file_system->files_array = files_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	/* The files array is resized when the 17th file is appended, which is
+	 * either the parent file or the file itself
+	 */
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( file_index = 0;
+	     file_index < 8;
+	     file_index++ )
+	{
+		result = mount_handle_open(
+		          mount_handle,
+		          _SYSTEM_STRING( "vhdi_test_mount_child.vhd" ),
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "vhdi_test_mount_child.vhd" ),
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	for( file_index = 0;
+	     file_index < 16;
+	     file_index++ )
+	{
+		result = mount_handle_open(
+		          mount_handle,
+		          _SYSTEM_STRING( "vhdi_test_mount_parent.vhd" ),
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "vhdi_test_mount_parent.vhd" ),
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	/* Test close with a missing files array
+	 */
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	files_array                            = mount_handle->file_system->files_array;
+	mount_handle->file_system->files_array = NULL;
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	mount_handle->file_system->files_array = files_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT )
+
+	/* Test close with closing and with freeing the file failing
+	 */
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "vhdi_test_mount_parent.vhd" ),
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	vhdi_test_pthread_rwlock_wrlock_attempts_before_fail = 0;
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	vhdi_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_open(
+	          mount_handle,
+	          _SYSTEM_STRING( "vhdi_test_mount_parent.vhd" ),
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	vhdi_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	vhdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT ) */
+
+	/* Test a parent that is a differential image itself, first with a missing
+	 * grandparent and then with an identifier that does not match
+	 */
+	result = vhdi_test_tools_mount_handle_write_vhd_pair(
+	          "vhdi_test_mount_parent.vhd",
+	          "vhdi_test_mount_child.vhd",
+	          "vhdi_test_mount_middle.vhd" );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vhdi_test_tools_mount_handle_write_vhd_pair(
+	          "vhdi_test_mount_grand.vhd",
+	          "vhdi_test_mount_middle.vhd",
+	          "vhdi_test_mount_missing.vhd" );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_open(
+	          mount_handle,
+	          child_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vhdi_test_tools_mount_handle_write_vhd_pair(
+	          "vhdi_test_mount_parent.vhd",
+	          "vhdi_test_mount_child.vhd",
+	          "vhdi_test_mount_middle.vhd" );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vhdi_test_tools_mount_handle_write_vhd_pair(
+	          "vhdi_test_mount_grand.vhd",
+	          "vhdi_test_mount_middle.vhd",
+	          "vhdi_test_mount_grand.vhd" );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_initialize(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_handle_open(
+	          mount_handle,
+	          child_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_handle_close(
+	          mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = mount_handle_free(
+	          &mount_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	remove(
+	 "vhdi_test_mount_middle.vhd" );
+
+	remove(
+	 "vhdi_test_mount_grand.vhd" );
+
+	remove(
+	 "vhdi_test_mount_child.vhd" );
+
+	remove(
+	 "vhdi_test_mount_parent.vhd" );
+
+	return( 1 );
+
+on_error:
+	remove(
+	 "vhdi_test_mount_middle.vhd" );
+
+	remove(
+	 "vhdi_test_mount_grand.vhd" );
+
+	remove(
+	 "vhdi_test_mount_child.vhd" );
+
+	remove(
+	 "vhdi_test_mount_parent.vhd" );
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( mount_handle != NULL )
+	{
+		mount_handle_free(
+		 &mount_handle,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1050,6 +1865,10 @@ int main(
 	 source );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+	VHDI_TEST_RUN(
+	 "mount_handle_open",
+	 vhdi_test_tools_mount_handle_failures );
 
 	return( EXIT_SUCCESS );
 

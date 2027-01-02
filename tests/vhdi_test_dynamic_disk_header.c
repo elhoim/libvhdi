@@ -1467,6 +1467,122 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvhdi_dynamic_disk_header_read_data function with an unsupported block size
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_dynamic_disk_header_read_data_unsupported_values(
+     void )
+{
+	uint8_t data[ 1024 ];
+
+	libcerror_error_t *error                           = NULL;
+	libvhdi_dynamic_disk_header_t *dynamic_disk_header = NULL;
+	int result                                         = 0;
+
+	if( memory_copy(
+	     data,
+	     vhdi_test_dynamic_disk_header_data1,
+	     1024 ) == NULL )
+	{
+		goto on_error;
+	}
+	/* The signature of the data can be changed by other tests
+	 */
+	if( memory_copy(
+	     data,
+	     "cxsparse",
+	     8 ) == NULL )
+	{
+		goto on_error;
+	}
+	/* The unchanged data is supported
+	 */
+	result = libvhdi_dynamic_disk_header_initialize(
+	          &dynamic_disk_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_dynamic_disk_header_read_data(
+	          dynamic_disk_header,
+	          data,
+	          1024,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_dynamic_disk_header_free(
+	          &dynamic_disk_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* A block size that is not a multiple of 512
+	 */
+	data[ 35 ] = 0x01;
+
+	result = libvhdi_dynamic_disk_header_initialize(
+	          &dynamic_disk_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_dynamic_disk_header_read_data(
+	          dynamic_disk_header,
+	          data,
+	          1024,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_dynamic_disk_header_free(
+	          &dynamic_disk_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( dynamic_disk_header != NULL )
+	{
+		libvhdi_dynamic_disk_header_free(
+		 &dynamic_disk_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1574,6 +1690,10 @@ int main(
 	 "libvhdi_dynamic_disk_header_get_utf16_parent_filename",
 	 vhdi_test_dynamic_disk_header_get_utf16_parent_filename,
 	 dynamic_disk_header );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_dynamic_disk_header_read_data",
+	 vhdi_test_dynamic_disk_header_read_data_unsupported_values );
 
 	/* Clean up
 	 */

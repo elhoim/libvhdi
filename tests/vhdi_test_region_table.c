@@ -37,6 +37,9 @@
 #include "vhdi_test_memory.h"
 #include "vhdi_test_unused.h"
 
+#if defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT )
+#include "../libvhdi/libvhdi_libcdata.h"
+#endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 #include "../libvhdi/libvhdi_checksum.h"
 #include "../libvhdi/libvhdi_region_table.h"
 #include "../libvhdi/libvhdi_region_table_entry.h"
@@ -893,6 +896,269 @@ on_error:
 	return( 0 );
 }
 
+/* Tests reading a region table with 20 entries and with missing entries
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_region_table_entries(
+     void )
+{
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libvhdi_region_table_t *region_table = NULL;
+	libcdata_array_t *entries_array  = NULL;
+	libvhdi_region_table_entry_t *entry = NULL;
+	uint8_t *data                    = NULL;
+	size_t data_size                 = 0;
+	uint32_t checksum                = 0;
+	int entry_index                  = 0;
+	int number_of_entries            = 0;
+	int result                       = 0;
+
+	data = vhdi_test_region_table_generate_data(
+	        &data_size );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 data );
+
+	data[ 8 ] = 20;
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 4 ] ),
+	 0 );
+
+	result = libvhdi_checksum_calculate_crc32(
+	          &checksum,
+	          data,
+	          data_size,
+	          0,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 4 ] ),
+	 checksum );
+
+	result = libvhdi_region_table_initialize(
+	          &region_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vhdi_test_open_file_io_handle(
+	          &file_io_handle,
+	          data,
+	          data_size,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	/* The entries array is resized when the 17th entry is appended
+	 */
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = libvhdi_region_table_read_file_io_handle(
+	          region_table,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	result = libvhdi_region_table_free(
+	          &region_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_region_table_initialize(
+	          &region_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	result = libvhdi_region_table_read_file_io_handle(
+	          region_table,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_get_number_of_entries(
+	          region_table->entries_array,
+	          &number_of_entries,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 20 );
+
+	/* Test with a missing entries array
+	 */
+	entries_array               = region_table->entries_array;
+	region_table->entries_array = NULL;
+
+	result = libvhdi_region_table_get_entry_by_type_identifier(
+	          region_table,
+	          libvhdi_region_type_identifier_metadata_table,
+	          &entry,
+	          &error );
+
+	region_table->entries_array = entries_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_region_table_free(
+	          &region_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_region_table_initialize(
+	          &region_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing entry
+	 */
+	result = libcdata_array_append_entry(
+	          region_table->entries_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_region_table_get_entry_by_type_identifier(
+	          region_table,
+	          libvhdi_region_type_identifier_metadata_table,
+	          &entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = vhdi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libvhdi_region_table_free(
+	          &region_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_free(
+	 data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( region_table != NULL )
+	{
+		libvhdi_region_table_free(
+		 &region_table,
+		 NULL );
+	}
+	if( data != NULL )
+	{
+		memory_free(
+		 data );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -927,6 +1193,10 @@ int main(
 	VHDI_TEST_RUN(
 	 "libvhdi_region_table_get_entry_by_type_identifier",
 	 vhdi_test_region_table_get_entry_by_type_identifier );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_region_table_read_file_io_handle",
+	 vhdi_test_region_table_entries );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 

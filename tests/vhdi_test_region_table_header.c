@@ -458,6 +458,123 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvhdi_region_table_header_read_data function with an unsupported number of entries
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_region_table_header_read_data_unsupported_values(
+     void )
+{
+	uint8_t data[ 16 ];
+
+	libcerror_error_t *error                           = NULL;
+	libvhdi_region_table_header_t *region_table_header = NULL;
+	int result                                         = 0;
+
+	if( memory_copy(
+	     data,
+	     vhdi_test_region_table_header_data1,
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	/* The signature of the data can be changed by other tests
+	 */
+	if( memory_copy(
+	     data,
+	     "regi",
+	     4 ) == NULL )
+	{
+		goto on_error;
+	}
+	/* The unchanged data is supported
+	 */
+	result = libvhdi_region_table_header_initialize(
+	          &region_table_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_region_table_header_read_data(
+	          region_table_header,
+	          data,
+	          16,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_region_table_header_free(
+	          &region_table_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* 2048 entries, which is 1 more than supported
+	 */
+	data[ 8 ] = 0x00;
+	data[ 9 ] = 0x08;
+
+	result = libvhdi_region_table_header_initialize(
+	          &region_table_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_region_table_header_read_data(
+	          region_table_header,
+	          data,
+	          16,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_region_table_header_free(
+	          &region_table_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( region_table_header != NULL )
+	{
+		libvhdi_region_table_header_free(
+		 &region_table_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -488,6 +605,10 @@ int main(
 	VHDI_TEST_RUN(
 	 "libvhdi_region_table_header_read_data",
 	 vhdi_test_region_table_header_read_data );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_region_table_header_read_data",
+	 vhdi_test_region_table_header_read_data_unsupported_values );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 

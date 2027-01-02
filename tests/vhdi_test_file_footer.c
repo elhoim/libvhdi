@@ -1056,6 +1056,132 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvhdi_file_footer_read_data function with unsupported disk type and next offset values
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_file_footer_read_data_unsupported_values(
+     void )
+{
+	/* The offset of the byte to change and its value
+	 */
+	static const uint16_t changes[ 3 ][ 2 ] = {
+		{ 63, 0x05 },
+		{ 63, 0x02 },
+		{ 22, 0x00 } };
+
+	uint8_t data[ 512 ];
+
+	libcerror_error_t *error           = NULL;
+	libvhdi_file_footer_t *file_footer = NULL;
+	int change_index                   = 0;
+	int result                         = 0;
+
+	for( change_index = 0;
+	     change_index < 3;
+	     change_index++ )
+	{
+		if( memory_copy(
+		     data,
+		     vhdi_test_file_footer_data1,
+		     512 ) == NULL )
+		{
+			goto on_error;
+		}
+		/* The signature of the data can be changed by other tests
+		 */
+		if( memory_copy(
+		     data,
+		     "conectix",
+		     8 ) == NULL )
+		{
+			goto on_error;
+		}
+		/* The unchanged data is supported
+		 */
+		result = libvhdi_file_footer_initialize(
+		          &file_footer,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvhdi_file_footer_read_data(
+		          file_footer,
+		          data,
+		          512,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvhdi_file_footer_free(
+		          &file_footer,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		data[ changes[ change_index ][ 0 ] ] = (uint8_t) changes[ change_index ][ 1 ];
+
+		result = libvhdi_file_footer_initialize(
+		          &file_footer,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvhdi_file_footer_read_data(
+		          file_footer,
+		          data,
+		          512,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		result = libvhdi_file_footer_free(
+		          &file_footer,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_footer != NULL )
+	{
+		libvhdi_file_footer_free(
+		 &file_footer,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1148,6 +1274,10 @@ int main(
 	 "libvhdi_file_footer_get_identifier",
 	 vhdi_test_file_footer_get_identifier,
 	 file_footer );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_file_footer_read_data",
+	 vhdi_test_file_footer_read_data_unsupported_values );
 
 	/* Clean up
 	 */

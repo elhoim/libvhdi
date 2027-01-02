@@ -51,9 +51,43 @@ extern "C" {
 
 #if defined( VHDI_TEST_FUNCTION_HOOKS )
 
+#if defined( HAVE_BINDTEXTDOMAIN )
+
+extern int vhdi_test_bindtextdomain_attempts_before_fail;
+
+#endif /* defined( HAVE_BINDTEXTDOMAIN ) */
+
+#if defined( HAVE_CLOCK_GETTIME )
+
+extern int vhdi_test_clock_gettime_attempts_before_fail;
+
+#endif /* defined( HAVE_CLOCK_GETTIME ) */
+
 extern int vhdi_test_fclose_attempts_before_fail;
 
 extern int vhdi_test_fprintf_attempts_before_fail;
+
+#if defined( HAVE_LOCALE_H )
+
+extern int vhdi_test_localeconv_attempts_before_fail;
+
+#endif /* defined( HAVE_LOCALE_H ) */
+
+#if defined( HAVE_PTHREAD_H ) && !defined( WINAPI )
+
+extern int vhdi_test_pthread_rwlock_destroy_attempts_before_fail;
+
+extern int vhdi_test_pthread_rwlock_init_attempts_before_fail;
+
+extern int vhdi_test_pthread_rwlock_rdlock_attempts_before_fail;
+
+extern int vhdi_test_pthread_rwlock_unlock_attempts_before_fail;
+
+extern int vhdi_test_pthread_rwlock_wrlock_attempts_before_fail;
+
+#endif /* defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) */
+
+extern int vhdi_test_setvbuf_attempts_before_fail;
 
 extern int vhdi_test_signal_attempts_before_fail;
 

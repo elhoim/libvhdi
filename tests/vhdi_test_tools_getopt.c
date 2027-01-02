@@ -295,6 +295,182 @@ on_error:
 	return( 0 );
 }
 
+/* The test options that require the usage to be wrapped
+ */
+static const vhditools_option_t vhdi_test_tools_getopt_long_options[] =
+{
+	{ 'a', "a_very_long_argument_name_that_fills_the_first_line_of_the_usage_text", "first" },
+	{ 'b', "another_very_long_argument_name_that_does_not_fit_on_that_line", "second" },
+	{ 'c', NULL, "third" },
+	{ 'd', NULL, "fourth" },
+	{ 0, "a_fixed_argument_name_that_is_longer_than_all_of_the_text_that_is_on_the_current_line_of_the_usage_text", "the source" }
+};
+
+/* Tests the vhditools_getopt functions with values that are too small or large
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_tools_getopt_limits(
+     void )
+{
+	const char *expected_usage =
+		"Usage: vhditest\n"
+		"                [ -a a_very_long_argument_name_that_fills_the_first_line_of_the_usage_text ]\n";
+
+	char output[ 2048 ];
+	system_character_t options_string[ 16 ];
+
+	FILE *file_stream  = NULL;
+	size_t read_count  = 0;
+	int options_length = 0;
+	int result         = 0;
+
+	/* Test an options string that is too small, "X:h" requires 4 characters
+	 */
+	for( options_length = 0;
+	     options_length < 4;
+	     options_length++ )
+	{
+		result = vhditools_getopt_get_options_string(
+		          vhdi_test_tools_getopt_options,
+		          4,
+		          options_string,
+		          (size_t) options_length );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+	}
+	/* Test invalid arguments, which do not print anything
+	 */
+	file_stream = file_stream_open(
+	               "vhdi_test_tools_getopt.log",
+	               "w+" );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "file_stream",
+	 file_stream );
+
+	vhditools_getopt_wrapped_fprint(
+	 file_stream,
+	 0,
+	 0,
+	 "",
+	 "text",
+	 4 );
+
+	vhditools_getopt_wrapped_fprint(
+	 file_stream,
+	 20,
+	 -1,
+	 "",
+	 "text",
+	 4 );
+
+	vhditools_getopt_wrapped_fprint(
+	 file_stream,
+	 20,
+	 20,
+	 "",
+	 "text",
+	 4 );
+
+	vhditools_getopt_usage_fprint(
+	 file_stream,
+	 NULL,
+	 NULL,
+	 vhdi_test_tools_getopt_options,
+	 4 );
+
+	vhditools_getopt_usage_fprint(
+	 file_stream,
+	 "vhditest",
+	 NULL,
+	 NULL,
+	 4 );
+
+	VHDI_TEST_ASSERT_EQUAL_INT64(
+	 "offset",
+	 (int64_t) ftell( file_stream ),
+	 (int64_t) 0 );
+
+	/* Test usage with arguments that do not fit on a line
+	 */
+	vhditools_getopt_usage_fprint(
+	 file_stream,
+	 "vhditest",
+	 NULL,
+	 vhdi_test_tools_getopt_long_options,
+	 5 );
+
+	result = fseek(
+	          file_stream,
+	          0,
+	          SEEK_SET );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	read_count = fread(
+	              output,
+	              1,
+	              2047,
+	              file_stream );
+
+	output[ read_count ] = 0;
+
+	result = narrow_string_compare(
+	          output,
+	          expected_usage,
+	          narrow_string_length(
+	           expected_usage ) );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "wrapped options without argument",
+	 strstr(
+	  output,
+	  "\n                [ -b another_very_long_argument_name_that_does_not_fit_on_that_line ]\n" ) );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "options without argument",
+	 strstr(
+	  output,
+	  "\n                [ -cd ]\n" ) );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "wrapped fixed argument",
+	 strstr(
+	  output,
+	  "\n                a_fixed_argument_name_that_is_longer" ) );
+
+	result = file_stream_close(
+	          file_stream );
+
+	file_stream = NULL;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	return( 1 );
+
+on_error:
+	if( file_stream != NULL )
+	{
+		file_stream_close(
+		 file_stream );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -321,6 +497,10 @@ int main(
 	VHDI_TEST_RUN(
 	 "vhditools_getopt_usage_fprint",
 	 vhdi_test_tools_getopt_usage_fprint );
+
+	VHDI_TEST_RUN(
+	 "vhditools_getopt_usage_fprint",
+	 vhdi_test_tools_getopt_limits );
 
 	return( EXIT_SUCCESS );
 

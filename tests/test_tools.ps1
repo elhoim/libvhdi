@@ -1,6 +1,6 @@
 # Tests tools functions and types.
 
-$ToolsTests = "byte_size_string getopt info_handle mount_file_entry mount_file_system mount_handle output signal"
+$ToolsTests = "byte_size_string getopt info_handle mount_file_entry mount_file_system mount_fuse mount_handle output signal vhdiinfo vhdimount"
 $OptionSets = "" -split " "
 
 . .\test_functions.ps1

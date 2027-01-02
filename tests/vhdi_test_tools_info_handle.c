@@ -30,6 +30,7 @@
 #include <stdlib.h>
 #endif
 
+#include "vhdi_test_function_hooks.h"
 #include "vhdi_test_getopt.h"
 #include "vhdi_test_libcerror.h"
 #include "vhdi_test_libvhdi.h"
@@ -38,6 +39,10 @@
 #include "vhdi_test_unused.h"
 
 #include "../vhditools/info_handle.h"
+
+#if defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT )
+#include "../libvhdi/libvhdi_file.h"
+#endif
 
 /* Calculates a VHD ones-complement checksum over data
  */
@@ -761,6 +766,492 @@ on_error:
 	return( 0 );
 }
 
+#if defined( HAVE_VHDI_TEST_MEMORY ) || ( defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT ) )
+
+/* Tests the info_handle_image_fprint function with every call of a function failing
+ * Returns 1 if successful or 0 if not
+ */
+static int vhdi_test_tools_info_handle_image_fprint_with_failing_function(
+            info_handle_t *info_handle,
+            int *attempts_before_fail )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	for( test_number = 0;
+	     test_number < 128;
+	     test_number++ )
+	{
+		*attempts_before_fail = test_number;
+
+		result = info_handle_image_fprint(
+		          info_handle,
+		          &error );
+
+		if( *attempts_before_fail != -1 )
+		{
+			*attempts_before_fail = -1;
+
+			break;
+		}
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	*attempts_before_fail = -1;
+
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) || ( defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT ) ) */
+
+/* Tests the info_handle functions with functions that fail and unknown values
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_tools_info_handle_failures(
+     void )
+{
+	const system_character_t *diff_filename = _SYSTEM_STRING( "vhdi_test_tools_info_diff.vhd" );
+	char output[ 2048 ];
+
+	FILE *output_stream                     = NULL;
+	info_handle_t *info_handle              = NULL;
+	libcerror_error_t *error                = NULL;
+	size_t read_count                       = 0;
+	int result                              = 0;
+
+#if defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT )
+	libvhdi_file_t *input                   = NULL;
+	libvhdi_internal_file_t *internal_file  = NULL;
+	libvhdi_io_handle_t *io_handle          = NULL;
+	uint32_t disk_type                      = 0;
+	int file_type                           = 0;
+#endif
+
+	/* Initialize test
+	 */
+	result = vhdi_test_tools_info_handle_write_diff_vhd(
+	          diff_filename );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	output_stream = file_stream_open(
+	                 "vhdi_test_tools_info_handle.log",
+	                 "w+" );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "output_stream",
+	 output_stream );
+
+	result = info_handle_initialize(
+	          &info_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	info_handle->notify_stream = output_stream;
+
+	result = info_handle_open_input(
+	          info_handle,
+	          diff_filename,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Print once, so that the buffer of the output stream is allocated
+	 */
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	result = vhdi_test_tools_info_handle_image_fprint_with_failing_function(
+	          info_handle,
+	          &vhdi_test_malloc_attempts_before_fail );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( OPTIMIZATION_DISABLED )
+
+	result = vhdi_test_tools_info_handle_image_fprint_with_failing_function(
+	          info_handle,
+	          &vhdi_test_memset_attempts_before_fail );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vhdi_test_tools_info_handle_image_fprint_with_failing_function(
+	          info_handle,
+	          &vhdi_test_memcpy_attempts_before_fail );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( OPTIMIZATION_DISABLED ) */
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+#if defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT )
+
+	result = vhdi_test_tools_info_handle_image_fprint_with_failing_function(
+	          info_handle,
+	          &vhdi_test_pthread_rwlock_rdlock_attempts_before_fail );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT ) */
+
+#if defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT )
+
+	/* Test an unsupported file type and disk type
+	 */
+	internal_file = (libvhdi_internal_file_t *) info_handle->input;
+	file_type     = internal_file->io_handle->file_type;
+	disk_type     = internal_file->io_handle->disk_type;
+
+	internal_file->io_handle->file_type = 99;
+	internal_file->io_handle->disk_type = 99;
+
+	result = file_stream_close(
+	          output_stream );
+
+	output_stream = NULL;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	output_stream = file_stream_open(
+	                 "vhdi_test_tools_info_handle.log",
+	                 "w+" );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "output_stream",
+	 output_stream );
+
+	info_handle->notify_stream = output_stream;
+
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	internal_file->io_handle->file_type = file_type;
+	internal_file->io_handle->disk_type = disk_type;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fseek(
+	          output_stream,
+	          0,
+	          SEEK_SET );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	read_count = fread(
+	              output,
+	              1,
+	              2047,
+	              output_stream );
+
+	output[ read_count ] = 0;
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "format",
+	 strstr(
+	  output,
+	  "Format\t\t\t: Unknown\n" ) );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "disk type",
+	 strstr(
+	  output,
+	  "Disk type\t\t: Unknown\n" ) );
+
+	/* Test a fixed disk type
+	 */
+	internal_file->io_handle->disk_type = LIBVHDI_DISK_TYPE_FIXED;
+
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	internal_file->io_handle->disk_type = disk_type;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fseek(
+	          output_stream,
+	          0,
+	          SEEK_SET );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	read_count = fread(
+	              output,
+	              1,
+	              2047,
+	              output_stream );
+
+	output[ read_count ] = 0;
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "disk type",
+	 strstr(
+	  output,
+	  "Disk type\t\t: Fixed\n" ) );
+
+#if defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LOCALE_H )
+
+	/* The media size is printed in bytes if the byte size string cannot be created
+	 */
+	result = fseek(
+	          output_stream,
+	          0,
+	          SEEK_SET );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	vhdi_test_localeconv_attempts_before_fail = 0;
+
+	result = info_handle_image_fprint(
+	          info_handle,
+	          &error );
+
+	vhdi_test_localeconv_attempts_before_fail = -1;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = fseek(
+	          output_stream,
+	          0,
+	          SEEK_SET );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	read_count = fread(
+	              output,
+	              1,
+	              2047,
+	              output_stream );
+
+	output[ read_count ] = 0;
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "media size",
+	 strstr(
+	  output,
+	  "Media size\t\t: 4096 bytes\n" ) );
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_LOCALE_H ) */
+
+	/* Test close with a missing input
+	 */
+	input              = info_handle->input;
+	info_handle->input = NULL;
+
+	result = info_handle_close(
+	          info_handle,
+	          &error );
+
+	info_handle->input = input;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test signal abort with a missing IO handle
+	 */
+	io_handle                = internal_file->io_handle;
+	internal_file->io_handle = NULL;
+
+	result = info_handle_signal_abort(
+	          info_handle,
+	          &error );
+
+	internal_file->io_handle = io_handle;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+#endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
+
+#if defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT )
+
+	/* Test close and free with the lock functions failing
+	 */
+	vhdi_test_pthread_rwlock_wrlock_attempts_before_fail = 0;
+
+	result = info_handle_close(
+	          info_handle,
+	          &error );
+
+	vhdi_test_pthread_rwlock_wrlock_attempts_before_fail = -1;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = info_handle_close(
+	          info_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	vhdi_test_pthread_rwlock_destroy_attempts_before_fail = 0;
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	vhdi_test_pthread_rwlock_destroy_attempts_before_fail = -1;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NULL(
+	 "info_handle",
+	 info_handle );
+
+	libcerror_error_free(
+	 &error );
+
+#else
+
+	result = info_handle_free(
+	          &info_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_PTHREAD_H ) && !defined( WINAPI ) && defined( HAVE_MULTI_THREAD_SUPPORT ) */
+
+	result = file_stream_close(
+	          output_stream );
+
+	output_stream = NULL;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	remove(
+	 "vhdi_test_tools_info_diff.vhd" );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( info_handle != NULL )
+	{
+		info_handle_free(
+		 &info_handle,
+		 NULL );
+	}
+	if( output_stream != NULL )
+	{
+		file_stream_close(
+		 output_stream );
+	}
+	remove(
+	 "vhdi_test_tools_info_diff.vhd" );
+
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -817,6 +1308,10 @@ int main(
 	 source );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+	VHDI_TEST_RUN(
+	 "info_handle_image_fprint",
+	 vhdi_test_tools_info_handle_failures );
 
 	return( EXIT_SUCCESS );
 

@@ -1077,6 +1077,138 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvhdi_image_header_get_data_write_identifier function error cases
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_image_header_get_data_write_identifier_errors(
+     void )
+{
+	uint8_t guid_data[ 16 ];
+
+	libcerror_error_t *error             = NULL;
+	libvhdi_image_header_t *image_header = NULL;
+	int result                           = 0;
+
+	result = libvhdi_image_header_initialize(
+	          &image_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_image_header_get_data_write_identifier(
+	          NULL,
+	          guid_data,
+	          16,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_image_header_get_data_write_identifier(
+	          image_header,
+	          NULL,
+	          16,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_image_header_get_data_write_identifier(
+	          image_header,
+	          guid_data,
+	          15,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	vhdi_test_memcpy_attempts_before_fail = 0;
+
+	result = libvhdi_image_header_get_data_write_identifier(
+	          image_header,
+	          guid_data,
+	          16,
+	          &error );
+
+	if( vhdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		vhdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+	result = libvhdi_image_header_free(
+	          &image_header,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( image_header != NULL )
+	{
+		libvhdi_image_header_free(
+		 &image_header,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1164,6 +1296,10 @@ int main(
 	 "libvhdi_image_header_get_format_version",
 	 vhdi_test_image_header_get_format_version,
 	 image_header );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_image_header_get_data_write_identifier",
+	 vhdi_test_image_header_get_data_write_identifier_errors );
 
 	/* Clean up
 	 */

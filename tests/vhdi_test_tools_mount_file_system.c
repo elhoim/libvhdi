@@ -29,6 +29,7 @@
 #include <stdlib.h>
 #endif
 
+#include "vhdi_test_function_hooks.h"
 #include "vhdi_test_libcerror.h"
 #include "vhdi_test_libvhdi.h"
 #include "vhdi_test_macros.h"
@@ -36,6 +37,7 @@
 #include "vhdi_test_unused.h"
 
 #include "../vhditools/mount_file_system.h"
+#include "../vhditools/vhditools_libcdata.h"
 
 /* Tests the mount_file_system_initialize function
  * Returns 1 if successful or 0 if not
@@ -845,6 +847,373 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_system functions with functions that fail and missing values
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_tools_mount_file_system_failures(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	libvhdi_file_t *vhdi_file        = NULL;
+	libcdata_array_t *files_array    = NULL;
+	mount_file_system_t *file_system = NULL;
+	int file_index                   = 0;
+	int result                       = 0;
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+	system_character_t path[ 32 ];
+#endif
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_file_initialize(
+	          &vhdi_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	vhdi_test_malloc_attempts_before_fail = 0;
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/vhdi" ),
+	          6,
+	          &error );
+
+	if( vhdi_test_malloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_malloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	vhdi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/vhdi" ),
+	          6,
+	          &error );
+
+	if( vhdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		vhdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+	/* The path prefix is set already if the memory function did not fail
+	 */
+	if( file_system->path_prefix == NULL )
+	{
+		result = mount_file_system_set_path_prefix(
+		          file_system,
+		          _SYSTEM_STRING( "/vhdi" ),
+		          6,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	vhdi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_system_get_path_from_file_index(
+	          file_system,
+	          0,
+	          path,
+	          32,
+	          &error );
+
+	if( vhdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		vhdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+	/* The files array is resized when the 17th file is appended
+	 */
+	for( file_index = 0;
+	     file_index < 16;
+	     file_index++ )
+	{
+		result = mount_file_system_append_file(
+		          file_system,
+		          vhdi_file,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = mount_file_system_append_file(
+	          file_system,
+	          vhdi_file,
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	/* Test signal abort with files, a missing file and a missing files array
+	 */
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_append_file(
+	          file_system,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	files_array              = file_system->files_array;
+	file_system->files_array = NULL;
+
+	result = mount_file_system_signal_abort(
+	          file_system,
+	          &error );
+
+	file_system->files_array = files_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_file_free(
+	          &vhdi_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	if( vhdi_file != NULL )
+	{
+		libvhdi_file_free(
+		 &vhdi_file,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#if defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) && !defined( WINAPI )
+
+/* Tests the mount_file_system_initialize function with clock_gettime failing
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_tools_mount_file_system_initialize_with_failing_clock_gettime(
+     void )
+{
+	libcerror_error_t *error         = NULL;
+	mount_file_system_t *file_system = NULL;
+	int result                       = 0;
+
+	vhdi_test_clock_gettime_attempts_before_fail = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	if( vhdi_test_clock_gettime_attempts_before_fail != -1 )
+	{
+		vhdi_test_clock_gettime_attempts_before_fail = -1;
+
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NULL(
+		 "file_system",
+		 file_system );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	return( 0 );
+}
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) && !defined( WINAPI ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -871,6 +1240,18 @@ int main(
 	VHDI_TEST_RUN(
 	 "mount_file_system_operations",
 	 vhdi_test_tools_mount_file_system_operations );
+
+	VHDI_TEST_RUN(
+	 "mount_file_system_signal_abort",
+	 vhdi_test_tools_mount_file_system_failures );
+
+#if defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) && !defined( WINAPI )
+
+	VHDI_TEST_RUN(
+	 "mount_file_system_initialize",
+	 vhdi_test_tools_mount_file_system_initialize_with_failing_clock_gettime );
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) && defined( HAVE_CLOCK_GETTIME ) && !defined( WINAPI ) */
 
 	return( EXIT_SUCCESS );
 

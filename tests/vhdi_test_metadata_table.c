@@ -37,6 +37,9 @@
 #include "vhdi_test_memory.h"
 #include "vhdi_test_unused.h"
 
+#if defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT )
+#include "../libvhdi/libvhdi_libcdata.h"
+#endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 #include "../libvhdi/libvhdi_metadata_item_identifier.h"
 #include "../libvhdi/libvhdi_metadata_table.h"
 #include "../libvhdi/libvhdi_metadata_table_entry.h"
@@ -990,6 +993,211 @@ on_error:
 	return( 0 );
 }
 
+/* Tests reading a metadata table with 20 entries and with missing entries
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_metadata_table_entries(
+     void )
+{
+	libbfio_handle_t *file_io_handle = NULL;
+	libcerror_error_t *error         = NULL;
+	libvhdi_metadata_table_t *metadata_table = NULL;
+	libcdata_array_t *entries_array  = NULL;
+	uint8_t *data                    = NULL;
+	size_t data_size                 = 0;
+	int entry_index                  = 0;
+	int number_of_entries            = 0;
+	int result                       = 0;
+
+	data = vhdi_test_metadata_table_generate_data(
+	        &data_size );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "data",
+	 data );
+
+	data[ 10 ] = 20;
+
+	/* The other entries are copies of the first entry
+	 */
+	for( entry_index = 2;
+	     entry_index < 20;
+	     entry_index++ )
+	{
+		if( memory_copy(
+		     &( data[ 32 + ( entry_index * 32 ) ] ),
+		     &( data[ 32 ] ),
+		     32 ) == NULL )
+		{
+			goto on_error;
+		}
+	}
+	result = libvhdi_metadata_table_initialize(
+	          &metadata_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = vhdi_test_open_file_io_handle(
+	          &file_io_handle,
+	          data,
+	          data_size,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	/* The entries array is resized when the 17th entry is appended
+	 */
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = libvhdi_metadata_table_read_file_io_handle(
+	          metadata_table,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	result = libvhdi_metadata_table_free(
+	          &metadata_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_metadata_table_initialize(
+	          &metadata_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	result = libvhdi_metadata_table_read_file_io_handle(
+	          metadata_table,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_metadata_table_get_number_of_entries(
+	          metadata_table,
+	          &number_of_entries,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 20 );
+
+	/* Test with a missing entries array
+	 */
+	entries_array                 = metadata_table->entries_array;
+	metadata_table->entries_array = NULL;
+
+	result = libvhdi_metadata_table_get_number_of_entries(
+	          metadata_table,
+	          &number_of_entries,
+	          &error );
+
+	metadata_table->entries_array = entries_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = vhdi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libvhdi_metadata_table_free(
+	          &metadata_table,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	memory_free(
+	 data );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( metadata_table != NULL )
+	{
+		libvhdi_metadata_table_free(
+		 &metadata_table,
+		 NULL );
+	}
+	if( data != NULL )
+	{
+		memory_free(
+		 data );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1028,6 +1236,10 @@ int main(
 	VHDI_TEST_RUN(
 	 "libvhdi_metadata_table_get_entry_by_index",
 	 vhdi_test_metadata_table_get_entry_by_index );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_metadata_table_read_file_io_handle",
+	 vhdi_test_metadata_table_entries );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
