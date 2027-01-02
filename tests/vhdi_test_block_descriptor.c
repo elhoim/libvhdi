@@ -37,6 +37,9 @@
 #include "vhdi_test_memory.h"
 #include "vhdi_test_unused.h"
 
+#if defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT )
+#include "../libvhdi/libvhdi_libcdata.h"
+#endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 #include "../libvhdi/libvhdi_block_descriptor.h"
 #include "../libvhdi/libvhdi_definitions.h"
 #include "../libvhdi/libvhdi_sector_range_descriptor.h"
@@ -1357,6 +1360,387 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the block descriptor with many, too many and missing sector ranges
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_block_descriptor_sector_ranges(
+     void )
+{
+	uint8_t data[ 4096 ];
+
+	libcerror_error_t *error                                   = NULL;
+	libvhdi_block_descriptor_t *block_descriptor               = NULL;
+	libvhdi_sector_range_descriptor_t *sector_range_descriptor = NULL;
+	libcdata_array_t *sector_ranges_array                      = NULL;
+	int entry_index                                            = 0;
+	int result                                                 = 0;
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+	int number_of_entries                                      = 0;
+#endif
+
+	/* Alternating bits, every sector is a separate range
+	 */
+	if( memory_set(
+	     data,
+	     0xaa,
+	     4096 ) == NULL )
+	{
+		goto on_error;
+	}
+	result = libvhdi_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Too many sector ranges before the last one
+	 */
+	result = libvhdi_block_descriptor_read_sector_bitmap_data(
+	          block_descriptor,
+	          data,
+	          4096,
+	          LIBVHDI_FILE_TYPE_VHD,
+	          512,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_block_descriptor_free(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Too many sector ranges with the last one
+	 */
+	data[ 2048 ] = 0x80;
+
+	result = libvhdi_block_descriptor_read_sector_bitmap_data(
+	          block_descriptor,
+	          data,
+	          2049,
+	          LIBVHDI_FILE_TYPE_VHD,
+	          512,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_block_descriptor_free(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	/* The sector ranges array is resized when the 17th range is appended,
+	 * first inside and then after the loop over the bits
+	 */
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = libvhdi_block_descriptor_read_sector_bitmap_data(
+	          block_descriptor,
+	          data,
+	          8,
+	          LIBVHDI_FILE_TYPE_VHD,
+	          512,
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	result = libvhdi_block_descriptor_free(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	data[ 2 ]                              = 0xff;
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = libvhdi_block_descriptor_read_sector_bitmap_data(
+	          block_descriptor,
+	          data,
+	          3,
+	          LIBVHDI_FILE_TYPE_VHD,
+	          512,
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	result = libvhdi_block_descriptor_free(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Append the range of a sparse block to an array with 16 ranges
+	 */
+	data[ 2 ] = 0xaa;
+
+	result = libvhdi_block_descriptor_read_sector_bitmap_data(
+	          block_descriptor,
+	          data,
+	          2,
+	          LIBVHDI_FILE_TYPE_VHD,
+	          512,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_get_number_of_entries(
+	          block_descriptor->sector_ranges_array,
+	          &number_of_entries,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "number_of_entries",
+	 number_of_entries,
+	 16 );
+
+	block_descriptor->file_offset          = -1;
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = libvhdi_block_descriptor_read_sector_bitmap_file_io_handle(
+	          block_descriptor,
+	          NULL,
+	          LIBVHDI_FILE_TYPE_VHD,
+	          -1,
+	          4096,
+	          512,
+	          512,
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	/* Test with a missing sector ranges array
+	 */
+	sector_ranges_array                   = block_descriptor->sector_ranges_array;
+	block_descriptor->sector_ranges_array = NULL;
+
+	result = libvhdi_block_descriptor_get_sector_range_descriptor_at_offset(
+	          block_descriptor,
+	          0,
+	          &sector_range_descriptor,
+	          &error );
+
+	block_descriptor->sector_ranges_array = sector_ranges_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_block_descriptor_free(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_block_descriptor_initialize(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing sector range
+	 */
+	result = libcdata_array_append_entry(
+	          block_descriptor->sector_ranges_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_block_descriptor_get_sector_range_descriptor_at_offset(
+	          block_descriptor,
+	          0,
+	          &sector_range_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_block_descriptor_free(
+	          &block_descriptor,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( block_descriptor != NULL )
+	{
+		libvhdi_block_descriptor_free(
+		 &block_descriptor,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1403,6 +1787,10 @@ int main(
 	VHDI_TEST_RUN(
 	 "libvhdi_block_descriptor_get_sector_range_descriptor_at_offset",
 	 vhdi_test_block_descriptor_get_sector_range_descriptor_at_offset );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_block_descriptor_read_sector_bitmap_data",
+	 vhdi_test_block_descriptor_sector_ranges );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 

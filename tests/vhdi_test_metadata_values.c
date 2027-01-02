@@ -1807,6 +1807,484 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the metadata values with invalid parent locator keys, invalid item sizes and failing memcpy
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_metadata_values_error_cases(
+     void )
+{
+	uint8_t item_data[ 16 ];
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+	uint8_t guid_data[ 16 ];
+#endif
+
+	libbfio_handle_t *file_io_handle                      = NULL;
+	libcerror_error_t *error                              = NULL;
+	libvhdi_metadata_table_entry_t *metadata_table_entry  = NULL;
+	libvhdi_metadata_values_t *metadata_values            = NULL;
+	uint8_t *data                                         = NULL;
+	size_t data_size                                      = 0;
+	int entry_index                                       = 0;
+	int result                                            = 0;
+
+	/* The parent locator key that cannot be compared as UTF-16 is the first or the second key
+	 */
+	for( entry_index = 0;
+	     entry_index < 2;
+	     entry_index++ )
+	{
+		data = vhdi_test_metadata_values_generate_parent_locator_data(
+		        "relative_path",
+		        "parent.vhdx",
+		        1,
+		        &data_size );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "data",
+		 data );
+
+		data[ 20 + ( entry_index * 12 ) + 8 ] = 1;
+
+		result = libvhdi_metadata_values_initialize(
+		          &metadata_values,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvhdi_metadata_values_read_parent_locator_item_data(
+		          metadata_values,
+		          data,
+		          data_size,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		VHDI_TEST_ASSERT_IS_NULL(
+		 "metadata_values->parent_filename",
+		 metadata_values->parent_filename );
+
+		result = libvhdi_metadata_values_free(
+		          &metadata_values,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		memory_free(
+		 data );
+
+		data = NULL;
+	}
+	result = libvhdi_metadata_values_initialize(
+	          &metadata_values,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_metadata_table_entry_initialize(
+	          &metadata_table_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_metadata_values_read_item_file_io_handle(
+	          NULL,
+	          metadata_table_entry,
+	          NULL,
+	          0,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_metadata_values_read_item_file_io_handle(
+	          metadata_values,
+	          NULL,
+	          NULL,
+	          0,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	if( memory_set(
+	     item_data,
+	     0,
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	/* The item data can be read from the file IO handle, so that only the item size is wrong
+	 */
+	result = vhdi_test_open_file_io_handle(
+	          &file_io_handle,
+	          item_data,
+	          16,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with an item size of 0
+	 */
+	result = libvhdi_metadata_values_read_item_file_io_handle(
+	          metadata_values,
+	          metadata_table_entry,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with an item size that exceeds the maximum allocation size
+	 */
+	metadata_table_entry->item_size = (uint32_t) MEMORY_MAXIMUM_ALLOCATION_SIZE + 1;
+
+	result = libvhdi_metadata_values_read_item_file_io_handle(
+	          metadata_values,
+	          metadata_table_entry,
+	          file_io_handle,
+	          0,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = vhdi_test_close_file_io_handle(
+	          &file_io_handle,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	/* Test with memcpy failing
+	 */
+	if( memory_copy(
+	     metadata_table_entry->item_identifier,
+	     libvhdi_metadata_item_identifier_virtual_disk_identifier,
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	metadata_table_entry->item_size = 16;
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	vhdi_test_memcpy_attempts_before_fail = 0;
+
+	result = libvhdi_metadata_values_read_item_data(
+	          metadata_values,
+	          metadata_table_entry,
+	          item_data,
+	          16,
+	          &error );
+
+	if( vhdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		vhdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	vhdi_test_memcpy_attempts_before_fail = 0;
+
+	result = libvhdi_metadata_values_get_virtual_disk_identifier(
+	          metadata_values,
+	          guid_data,
+	          16,
+	          &error );
+
+	if( vhdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		vhdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	vhdi_test_memcpy_attempts_before_fail = 0;
+
+	result = libvhdi_metadata_values_get_parent_identifier(
+	          metadata_values,
+	          guid_data,
+	          16,
+	          &error );
+
+	if( vhdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		vhdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+	result = libvhdi_metadata_table_entry_free(
+	          &metadata_table_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_metadata_values_free(
+	          &metadata_values,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( file_io_handle != NULL )
+	{
+		libbfio_handle_free(
+		 &file_io_handle,
+		 NULL );
+	}
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( metadata_table_entry != NULL )
+	{
+		libvhdi_metadata_table_entry_free(
+		 &metadata_table_entry,
+		 NULL );
+	}
+	if( metadata_values != NULL )
+	{
+		libvhdi_metadata_values_free(
+		 &metadata_values,
+		 NULL );
+	}
+	if( data != NULL )
+	{
+		memory_free(
+		 data );
+	}
+	return( 0 );
+}
+
+/* Tests the libvhdi_metadata_values_read_parent_locator_item_data function with
+ * a path key that is invalid after the part that matches
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_metadata_values_read_parent_locator_item_data_invalid_path_key(
+     void )
+{
+	/* The path key, the offset of an unpaired surrogate in the key
+	 */
+	const char *path_keys[ 2 ] = {
+		"volume_path", "relative_path" };
+
+	int surrogate_offsets[ 2 ] = {
+		14, 18 };
+
+	libcerror_error_t *error                   = NULL;
+	libvhdi_metadata_values_t *metadata_values = NULL;
+	uint8_t *data                              = NULL;
+	size_t data_size                           = 0;
+	int key_index                              = 0;
+	int result                                 = 0;
+
+	for( key_index = 0;
+	     key_index < 2;
+	     key_index++ )
+	{
+		data = vhdi_test_metadata_values_generate_parent_locator_data(
+		        path_keys[ key_index ],
+		        "parent.vhdx",
+		        1,
+		        &data_size );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "data",
+		 data );
+
+		/* The path key is stored at offset 148
+		 */
+		data[ 148 + surrogate_offsets[ key_index ] ]     = 0x00;
+		data[ 148 + surrogate_offsets[ key_index ] + 1 ] = 0xd8;
+
+		result = libvhdi_metadata_values_initialize(
+		          &metadata_values,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		result = libvhdi_metadata_values_read_parent_locator_item_data(
+		          metadata_values,
+		          data,
+		          data_size,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+
+		VHDI_TEST_ASSERT_IS_NULL(
+		 "metadata_values->parent_filename",
+		 metadata_values->parent_filename );
+
+		result = libvhdi_metadata_values_free(
+		          &metadata_values,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		memory_free(
+		 data );
+
+		data = NULL;
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( metadata_values != NULL )
+	{
+		libvhdi_metadata_values_free(
+		 &metadata_values,
+		 NULL );
+	}
+	if( data != NULL )
+	{
+		memory_free(
+		 data );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -1845,6 +2323,14 @@ int main(
 	VHDI_TEST_RUN(
 	 "libvhdi_metadata_values_read_file_io_handle",
 	 vhdi_test_metadata_values_read_file_io_handle );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_metadata_values_read_item_data",
+	 vhdi_test_metadata_values_error_cases );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_metadata_values_read_parent_locator_item_data",
+	 vhdi_test_metadata_values_read_parent_locator_item_data_invalid_path_key );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 

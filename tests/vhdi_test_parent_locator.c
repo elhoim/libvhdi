@@ -35,6 +35,9 @@
 #include "vhdi_test_memory.h"
 #include "vhdi_test_unused.h"
 
+#if defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT )
+#include "../libvhdi/libvhdi_libcdata.h"
+#endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 #include "../libvhdi/libvhdi_parent_locator.h"
 #include "../libvhdi/libvhdi_parent_locator_entry.h"
 
@@ -825,6 +828,287 @@ on_error:
 	return( 0 );
 }
 
+/* Tests reading a parent locator with 17 entries and with invalid and missing entries
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_parent_locator_entries(
+     void )
+{
+	uint8_t data[ 256 ];
+
+	libcerror_error_t *error                 = NULL;
+	libvhdi_parent_locator_t *parent_locator = NULL;
+	libvhdi_parent_locator_entry_t *entry    = NULL;
+	libcdata_array_t *entries_array          = NULL;
+	int entry_index                          = 0;
+	int result                               = 0;
+
+	if( memory_set(
+	     data,
+	     0,
+	     256 ) == NULL )
+	{
+		goto on_error;
+	}
+	if( memory_copy(
+	     data,
+	     vhdi_test_parent_locator_data1,
+	     16 ) == NULL )
+	{
+		goto on_error;
+	}
+	/* 17 entries that share the key "a" at offset 224 and the value "b" at offset 226
+	 */
+	data[ 18 ] = 17;
+
+	for( entry_index = 0;
+	     entry_index < 17;
+	     entry_index++ )
+	{
+		data[ 20 + ( entry_index * 12 ) ]      = 224;
+		data[ 20 + ( entry_index * 12 ) + 4 ]  = 226;
+		data[ 20 + ( entry_index * 12 ) + 8 ]  = 2;
+		data[ 20 + ( entry_index * 12 ) + 10 ] = 2;
+	}
+	data[ 224 ] = (uint8_t) 'a';
+	data[ 226 ] = (uint8_t) 'b';
+
+	result = libvhdi_parent_locator_initialize(
+	          &parent_locator,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	vhdi_test_realloc_attempts_before_fail = 0;
+
+	result = libvhdi_parent_locator_read_data(
+	          parent_locator,
+	          data,
+	          256,
+	          &error );
+
+	if( vhdi_test_realloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_realloc_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	result = libvhdi_parent_locator_free(
+	          &parent_locator,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_parent_locator_initialize(
+	          &parent_locator,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	result = libvhdi_parent_locator_read_data(
+	          parent_locator,
+	          data,
+	          256,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_parent_locator_get_entry_by_utf8_key(
+	          parent_locator,
+	          (uint8_t *) "a",
+	          1,
+	          &entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "entry",
+	 entry );
+
+	/* Test with a missing entries array
+	 */
+	entries_array                 = parent_locator->entries_array;
+	parent_locator->entries_array = NULL;
+
+	result = libvhdi_parent_locator_get_entry_by_utf8_key(
+	          parent_locator,
+	          (uint8_t *) "a",
+	          1,
+	          &entry,
+	          &error );
+
+	parent_locator->entries_array = entries_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_parent_locator_free(
+	          &parent_locator,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_parent_locator_initialize(
+	          &parent_locator,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a key that cannot be compared as UTF-16
+	 */
+	data[ 18 ] = 1;
+	data[ 28 ] = 1;
+
+	result = libvhdi_parent_locator_read_data(
+	          parent_locator,
+	          data,
+	          256,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_parent_locator_get_entry_by_utf8_key(
+	          parent_locator,
+	          (uint8_t *) "a",
+	          1,
+	          &entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_parent_locator_free(
+	          &parent_locator,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_parent_locator_initialize(
+	          &parent_locator,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing entry
+	 */
+	result = libcdata_array_append_entry(
+	          parent_locator->entries_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_parent_locator_get_entry_by_utf8_key(
+	          parent_locator,
+	          (uint8_t *) "a",
+	          1,
+	          &entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_parent_locator_free(
+	          &parent_locator,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( parent_locator != NULL )
+	{
+		libvhdi_parent_locator_free(
+		 &parent_locator,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -859,6 +1143,10 @@ int main(
 	VHDI_TEST_RUN(
 	 "libvhdi_parent_locator_get_entry_by_utf8_key",
 	 vhdi_test_parent_locator_get_entry_by_utf8_key );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_parent_locator_get_entry_by_utf8_key",
+	 vhdi_test_parent_locator_entries );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 

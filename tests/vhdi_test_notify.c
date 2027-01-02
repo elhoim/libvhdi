@@ -73,7 +73,54 @@ int vhdi_test_notify_set_stream(
 
 	/* Test error cases
 	 */
-/* TODO test libcnotify_stream_set failure */
+#if defined( VHDI_TEST_FUNCTION_HOOKS )
+	/* Setting the stream fails if a stream opened in the library cannot be closed
+	 */
+	result = libvhdi_notify_stream_open(
+	          "notify_stream.log",
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	vhdi_test_fclose_attempts_before_fail = 0;
+
+	result = libvhdi_notify_set_stream(
+	          NULL,
+	          &error );
+
+	if( vhdi_test_fclose_attempts_before_fail != -1 )
+	{
+		vhdi_test_fclose_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+	result = libvhdi_notify_stream_close(
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	VHDI_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) */
 
 	return( 1 );
 

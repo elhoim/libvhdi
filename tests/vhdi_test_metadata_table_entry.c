@@ -463,6 +463,84 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the libvhdi_metadata_table_entry_read_data function with an item offset inside the metadata table
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_metadata_table_entry_read_data_item_offset(
+     void )
+{
+	uint8_t data[ 32 ];
+
+	libcerror_error_t *error                             = NULL;
+	libvhdi_metadata_table_entry_t *metadata_table_entry = NULL;
+	int result                                           = 0;
+
+	if( memory_copy(
+	     data,
+	     vhdi_test_metadata_table_entry_data1,
+	     32 ) == NULL )
+	{
+		goto on_error;
+	}
+	/* Item offset 65535
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( data[ 16 ] ),
+	 65535 );
+
+	result = libvhdi_metadata_table_entry_initialize(
+	          &metadata_table_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_metadata_table_entry_read_data(
+	          metadata_table_entry,
+	          data,
+	          32,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libvhdi_metadata_table_entry_free(
+	          &metadata_table_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( metadata_table_entry != NULL )
+	{
+		libvhdi_metadata_table_entry_free(
+		 &metadata_table_entry,
+		 NULL );
+	}
+	return( 0 );
+}
+
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 
 /* The main program
@@ -493,6 +571,10 @@ int main(
 	VHDI_TEST_RUN(
 	 "libvhdi_metadata_table_entry_read_data",
 	 vhdi_test_metadata_table_entry_read_data );
+
+	VHDI_TEST_RUN(
+	 "libvhdi_metadata_table_entry_read_data",
+	 vhdi_test_metadata_table_entry_read_data_item_offset );
 
 #endif /* defined( __GNUC__ ) && !defined( LIBVHDI_DLL_IMPORT ) */
 

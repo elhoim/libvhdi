@@ -38,6 +38,7 @@
 
 #include "../vhditools/mount_file_entry.h"
 #include "../vhditools/mount_file_system.h"
+#include "../vhditools/vhditools_libcdata.h"
 
 /* Tests the mount_file_entry_initialize and mount_file_entry_free functions
  * Returns 1 if successful or 0 if not
@@ -1143,6 +1144,538 @@ on_error:
 	return( 0 );
 }
 
+/* Tests the mount_file_entry functions with functions that fail and missing values
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_tools_mount_file_entry_failures(
+     void )
+{
+	system_character_t name[ 32 ];
+
+	libcerror_error_t *error            = NULL;
+	libcdata_array_t *files_array       = NULL;
+	libvhdi_file_t *vhdi_file           = NULL;
+	mount_file_entry_t *file_entry      = NULL;
+	mount_file_entry_t *sub_file_entry  = NULL;
+	mount_file_system_t *file_system    = NULL;
+	system_character_t *entry_name      = NULL;
+	int entry_index                     = 0;
+	int number_of_sub_file_entries      = 0;
+	int result                          = 0;
+	int test_number                     = 0;
+
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/vhdi" ),
+	          6,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	vhdi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "vhdi1" ),
+	          5,
+	          NULL,
+	          &error );
+
+	if( vhdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		vhdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+	VHDI_TEST_ASSERT_IS_NULL(
+	 "file_entry",
+	 file_entry );
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "vhdi1" ),
+	          5,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED )
+
+	vhdi_test_memcpy_attempts_before_fail = 0;
+
+	result = mount_file_entry_get_name(
+	          file_entry,
+	          name,
+	          32,
+	          &error );
+
+	if( vhdi_test_memcpy_attempts_before_fail != -1 )
+	{
+		vhdi_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) && defined( OPTIMIZATION_DISABLED ) */
+
+	entry_name       = file_entry->name;
+	file_entry->name = NULL;
+
+	result = mount_file_entry_get_name(
+	          file_entry,
+	          name,
+	          32,
+	          &error );
+
+	file_entry->name = entry_name;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test the sub file entries of the root file entry with a file that is missing
+	 */
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libcdata_array_append_entry(
+	          file_system->files_array,
+	          &entry_index,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a missing files array
+	 */
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	files_array              = file_system->files_array;
+	file_system->files_array = NULL;
+
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	file_system->files_array = files_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	file_system->files_array = NULL;
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	file_system->files_array = files_array;
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Test with more files than supported
+	 */
+	for( entry_index = 0;
+	     entry_index < 999;
+	     entry_index++ )
+	{
+		result = libcdata_array_append_entry(
+		          file_system->files_array,
+		          &test_number,
+		          NULL,
+		          &error );
+
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+	result = mount_file_entry_get_number_of_sub_file_entries(
+	          file_entry,
+	          &number_of_sub_file_entries,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	VHDI_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	libcerror_error_free(
+	 &error );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test with a file for which the sub and parent file entry cannot be created
+	 */
+	result = mount_file_system_initialize(
+	          &file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_set_path_prefix(
+	          file_system,
+	          _SYSTEM_STRING( "/vhdi" ),
+	          6,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_file_initialize(
+	          &vhdi_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_append_file(
+	          file_system,
+	          vhdi_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_initialize(
+	          &file_entry,
+	          file_system,
+	          _SYSTEM_STRING( "" ),
+	          0,
+	          NULL,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		vhdi_test_malloc_attempts_before_fail = test_number;
+
+		result = mount_file_entry_get_sub_file_entry_by_index(
+		          file_entry,
+		          0,
+		          &sub_file_entry,
+		          &error );
+
+		if( vhdi_test_malloc_attempts_before_fail != -1 )
+		{
+			vhdi_test_malloc_attempts_before_fail = -1;
+
+			if( sub_file_entry != NULL )
+			{
+				mount_file_entry_free(
+				 &sub_file_entry,
+				 NULL );
+			}
+		}
+		else
+		{
+			VHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			VHDI_TEST_ASSERT_IS_NULL(
+			 "sub_file_entry",
+			 sub_file_entry );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	result = mount_file_entry_get_sub_file_entry_by_index(
+	          file_entry,
+	          0,
+	          &sub_file_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_entry_free(
+	          &file_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_VHDI_TEST_MEMORY )
+
+	vhdi_test_malloc_attempts_before_fail = 0;
+
+	result = mount_file_entry_get_parent_file_entry(
+	          sub_file_entry,
+	          &file_entry,
+	          &error );
+
+	if( vhdi_test_malloc_attempts_before_fail != -1 )
+	{
+		vhdi_test_malloc_attempts_before_fail = -1;
+
+		if( file_entry != NULL )
+		{
+			mount_file_entry_free(
+			 &file_entry,
+			 NULL );
+		}
+	}
+	else
+	{
+		VHDI_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		VHDI_TEST_ASSERT_IS_NULL(
+		 "file_entry",
+		 file_entry );
+
+		VHDI_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		libcerror_error_free(
+		 &error );
+	}
+
+#endif /* defined( HAVE_VHDI_TEST_MEMORY ) */
+
+	result = mount_file_entry_free(
+	          &sub_file_entry,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = mount_file_system_free(
+	          &file_system,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libvhdi_file_free(
+	          &vhdi_file,
+	          &error );
+
+	VHDI_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	if( file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &file_entry,
+		 NULL );
+	}
+	if( sub_file_entry != NULL )
+	{
+		mount_file_entry_free(
+		 &sub_file_entry,
+		 NULL );
+	}
+	if( file_system != NULL )
+	{
+		mount_file_system_free(
+		 &file_system,
+		 NULL );
+	}
+	if( vhdi_file != NULL )
+	{
+		libvhdi_file_free(
+		 &vhdi_file,
+		 NULL );
+	}
+	return( 0 );
+}
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -1191,6 +1724,10 @@ int main(
 	 source );
 
 #endif /* !defined( __BORLANDC__ ) || ( __BORLANDC__ >= 0x0560 ) */
+
+	VHDI_TEST_RUN(
+	 "mount_file_entry_get_sub_file_entry_by_index",
+	 vhdi_test_tools_mount_file_entry_failures );
 
 	return( EXIT_SUCCESS );
 

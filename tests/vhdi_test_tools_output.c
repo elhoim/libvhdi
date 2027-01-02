@@ -35,6 +35,7 @@
 #include <stdlib.h>
 #endif
 
+#include "vhdi_test_function_hooks.h"
 #include "vhdi_test_libcerror.h"
 #include "vhdi_test_macros.h"
 #include "vhdi_test_unused.h"
@@ -338,6 +339,62 @@ on_error:
 	return( 0 );
 }
 
+#if defined( VHDI_TEST_FUNCTION_HOOKS )
+
+/* Tests the vhditools_output_initialize function with setvbuf failing
+ * Returns 1 if successful or 0 if not
+ */
+int vhdi_test_tools_output_initialize_with_failing_setvbuf(
+     void )
+{
+	libcerror_error_t *error = NULL;
+	int result               = 0;
+	int test_number          = 0;
+
+	/* Fail for stdout and for stderr
+	 */
+	for( test_number = 0;
+	     test_number < 2;
+	     test_number++ )
+	{
+		vhdi_test_setvbuf_attempts_before_fail = test_number;
+
+		result = vhditools_output_initialize(
+		          _IONBF,
+		          &error );
+
+		if( vhdi_test_setvbuf_attempts_before_fail != -1 )
+		{
+			vhdi_test_setvbuf_attempts_before_fail = -1;
+		}
+		else
+		{
+			VHDI_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			VHDI_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+	}
+	return( 1 );
+
+on_error:
+	if( error != NULL )
+	{
+		libcerror_error_free(
+		 &error );
+	}
+	return( 0 );
+}
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) */
+
 /* The main program
  */
 #if defined( HAVE_WIDE_SYSTEM_CHARACTER )
@@ -364,6 +421,14 @@ int main(
 	VHDI_TEST_RUN(
 	 "vhditools_output_version_fprint",
 	 vhdi_test_tools_output_version_fprint );
+
+#if defined( VHDI_TEST_FUNCTION_HOOKS )
+
+	VHDI_TEST_RUN(
+	 "vhditools_output_initialize",
+	 vhdi_test_tools_output_initialize_with_failing_setvbuf );
+
+#endif /* defined( VHDI_TEST_FUNCTION_HOOKS ) */
 
 	return( EXIT_SUCCESS );
 
